@@ -1,6 +1,6 @@
 """
 vcutils.py - Utilidades comunes para los códigos del curso
-"Visión por Computador" (UDP, 1er semestre 2012 - Miguel Carrasco).
+"Visión por Computador" (UDP, 1er semestre 2026 - Miguel Carrasco).
 
 Equivalencias MATLAB -> Python usadas en todo el curso:
 
