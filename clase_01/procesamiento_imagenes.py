@@ -12,7 +12,7 @@ Comandos MATLAB de la clase:
     >> bin = subreg > 150                    % binarización
 """
 
-import matplotlib.pyplot as plt
+import matplotlib.pyplot as  plt
 import cv2
 import numpy as np
 
