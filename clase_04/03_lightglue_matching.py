@@ -62,7 +62,7 @@ de entrenamiento.
 
 EVALUACIÓN
 ----------
-Mismo par de imágenes y misma medida que en rootsift_matching.py:
+Mismo par de imágenes y misma medida que en 02_rootsift_matching.py:
 la imagen 2 es la imagen 1 deformada con una homografía conocida H_real,
 y un match es correcto si su error frente a H_real es menor a 3 píxeles.
 Se prueban tres niveles de dificultad.
@@ -77,7 +77,9 @@ import torch
 from lightglue import LightGlue, SuperPoint
 from lightglue.utils import rbd
 
-from rootsift_matching import correctos, crear_par, hacer_matching, rootsift
+import importlib
+_rs = importlib.import_module("02_rootsift_matching")   # nombre con número: no sirve "import 02_..."
+correctos, crear_par, hacer_matching, rootsift = _rs.correctos, _rs.crear_par, _rs.hacer_matching, _rs.rootsift
 
 # Ejecutar en GPU de Apple (MPS) o NVIDIA (CUDA) si existe; si no, en CPU
 if torch.backends.mps.is_available():
@@ -92,7 +94,7 @@ else:
 # Métodos
 # ---------------------------------------------------------------------------
 def matching_rootsift(img1, img2):
-    """RootSIFT + test de Lowe + RANSAC (ver rootsift_matching.py)."""
+    """RootSIFT + test de Lowe + RANSAC (ver 02_rootsift_matching.py)."""
     sift = cv2.SIFT_create()
     kp1, d1 = sift.detectAndCompute(img1, None)
     kp2, d2 = sift.detectAndCompute(img2, None)

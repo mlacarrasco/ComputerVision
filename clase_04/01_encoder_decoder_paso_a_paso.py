@@ -19,7 +19,7 @@ import torch.nn.functional as F
 
 torch.manual_seed(0)
 
-
+#mirar esto https://claude.ai/artifact/EEHVuDTQAT9KrUzMP9dxbt
 # ----------------------------------------------------------------------------
 # Datos sintéticos
 # ----------------------------------------------------------------------------

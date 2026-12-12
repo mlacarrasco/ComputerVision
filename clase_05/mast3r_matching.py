@@ -52,7 +52,8 @@ from dust3r.post_process import estimate_focal_knowing_depth  # noqa: E402
 from dust3r.utils.image import ImgNorm  # noqa: E402
 from mast3r.fast_nn import fast_reciprocal_NNs  # noqa: E402
 from mast3r.model import AsymmetricMASt3R  # noqa: E402
-from rootsift_matching import crear_par  # noqa: E402  (clase 4)
+import importlib  # noqa: E402
+crear_par = importlib.import_module("02_rootsift_matching").crear_par   # clase 4
 
 # ----------------------------------------------------------------------------
 # Parámetros (editar aquí)
