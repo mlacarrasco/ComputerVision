@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ruta de visión 3D</title>
+<meta name="claude:search" content="Mapa de la secuencia de un curso de visión por computador dibujado como una línea de metro con cinco zonas: geometría proyectiva, geometría de dos vistas y estéreo, correspondencias (SIFT, ORB, LightGlue), Vision Transformers (ViT, DINOv2, matching denso) y visión 3D moderna (SfM, DUSt3R, VGGT, localización y SLAM). Incluye fichas por etapa con ecuaciones y scripts, una tabla que conecta cada pieza clásica con su equivalente basado en Transformers y dos rutas de reconstrucción comparadas.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: un mapa docente para colegas y estudiantes, claro y sobrio
+   IDEA el plano de una línea de metro: el curso es un recorrido con estaciones y zonas
+   PICTURE la línea con 15 estaciones en 5 zonas, el ramal "las correspondencias estiman F" y el hilo celeste de la atención
+   COLOUR verde profundo #00463c, blanco, lima #e6f5c8, celeste #8fd3ff para Transformers, coral #ff6f59 para "clase actual"
+   TYPE Inter Tight 700 + Inter
+   LAYOUT banda verde con título y mapa a todo el ancho; debajo, fichas, tabla de conexiones y dos rutas; en teléfono el mapa se vuelve vertical */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e1916);--ink:light-dark(#14201c,#e6eeea);--mut:light-dark(#4b5b55,#a9bbb3);--rule:light-dark(#d9e2de,#25352f);--head:light-dark(#00463c,#9fdcc4);--card:light-dark(#f3f7f5,#14231f);--sky:light-dark(#0b6aa8,#8fd3ff);--g:#00463c;--lime:#e6f5c8;--coral:#ff6f59}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:24px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;letter-spacing:-.02em;line-height:1.08;margin:0}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.top{background:var(--g);color:#fff}
+.top h1{font-size:clamp(32px,4.4vw,50px);font-weight:700;text-wrap:balance;max-width:20ch}
+.lead{font-size:17px;max-width:68ch;margin:14px 0 0;color:#d7ebe3}
+.fig{position:relative;margin-top:28px;height:270px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.fig svg text{font-family:Inter,sans-serif}
+figcaption{font-size:14px;color:#cfe5dc;margin-top:10px;max-width:86ch}
+.key{display:inline-block;width:12px;height:12px;border-radius:50%;border:3px solid #8fd3ff;background:#fff;vertical-align:-1px}
+.why{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:28px;border-bottom:1px solid var(--rule)}
+.why h3{font-size:19px;color:var(--head);margin-bottom:6px}
+.why p{margin:0;color:var(--mut)}
+h2{font-size:clamp(26px,3vw,34px);margin-bottom:18px}
+.stages{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+.st{background:var(--card);border:1px solid var(--rule);border-radius:10px;padding:22px 24px}
+.st.vit{border-color:var(--sky)}
+.st header{display:flex;align-items:center;gap:12px;margin-bottom:10px}
+.dot{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font:700 14px "Inter Tight",sans-serif;color:#fff;background:var(--g);border:3px solid var(--lime);outline:2px solid var(--g)}
+.vit .dot{border-color:#8fd3ff}
+.st h3{font-size:22px}
+.cl{font-size:14px;color:var(--mut)}
+.q{font-weight:600;margin:0 0 10px}
+.st ul{margin:0 0 12px;padding-left:20px}
+.st li{margin-bottom:4px}
+.eq{font:500 15px/1.4 "Cambria Math","STIX Two Math",Georgia,serif;background:var(--bg);border:1px solid var(--rule);border-radius:6px;padding:8px 12px;margin:0 0 12px;overflow-x:auto;white-space:nowrap}
+.files{font-size:14px;color:var(--mut);margin:0}
+code{font:13px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;overflow-wrap:anywhere;color:var(--ink)}
+.note{font-size:14px;color:var(--mut);border-top:1px solid var(--rule);padding-top:10px;margin:12px 0 0}
+.sub{color:var(--mut);margin:-8px 0 18px;max-width:72ch}
+.att{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:28px;align-items:start;margin-bottom:24px}
+.att p{margin:0 0 10px}
+.att .eq{font-size:17px}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{text-align:left;font-weight:600;color:var(--mut);font-size:14px;border-bottom:2px solid var(--ink);padding:8px 10px}
+td{border-bottom:1px solid var(--rule);padding:10px;vertical-align:top}
+td:nth-child(3){color:var(--sky);font-weight:600}
+td.n{white-space:nowrap;text-align:center}
+.lesson{margin:18px 0 0;padding:14px 18px;border-radius:8px;background:var(--card);border:1px solid var(--rule)}
+.route{margin-bottom:22px}
+.route h3{font-size:18px;margin-bottom:10px}
+.pipe{display:flex;flex-wrap:wrap;gap:10px;list-style:none;margin:0;padding:0}
+.pipe li{flex:1 1 140px;border:1px solid var(--rule);border-radius:8px;padding:12px 14px;background:var(--card);position:relative}
+.pipe.t li{border-color:var(--sky)}
+.pipe b{display:block;font-family:"Inter Tight",sans-serif;font-size:16px;line-height:1.2}
+.pipe span{font-size:13px;color:var(--mut)}
+.pipe li:not(:last-child)::after{content:"→";position:absolute;right:-12px;top:50%;transform:translateY(-50%);color:var(--head);font-weight:700;background:var(--bg);line-height:1;z-index:1}
+@media(max-width:980px){.why{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:860px){.stages,.att{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.why{grid-template-columns:minmax(0,1fr);gap:18px}.pipe li{flex-basis:100%}.pipe li:not(:last-child)::after{content:"↓";right:auto;left:20px;top:auto;bottom:-14px;transform:none}
+table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--rule)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7em;margin-inline-start:-7.5em;color:var(--mut);font-weight:400;font-size:13px}}
+</style>
+</head>
+<body>
+<section class="band top">
+ <div class="wrap">
+  <h1>Ruta del curso: de la geometría a la visión 3D</h1>
+  <p class="lead">Primero se aprende la geometría con correspondencias conocidas. Después se aprende a encontrarlas de forma automática. Los Vision Transformers aprenden ese mismo matching a partir de datos y hoy llegan a reconstruir escenas en una sola pasada.</p>
+  <figure style="margin:0">
+   <div class="fig" id="fig"><svg id="map" role="img" aria-label="Línea de metro con quince estaciones en cinco zonas: geometría proyectiva, dos vistas y estéreo, correspondencias, Transformers de visión y visión 3D moderna. Un ramal vuelve desde el matching robusto hasta la geometría epipolar. Las estaciones que usan atención están marcadas en celeste, desde LightGlue hasta DUSt3R y VGGT."></svg></div>
+   <figcaption>Cada estación es un tema. El ramal de vuelta indica que el matching robusto (etapa 3) permite estimar F con imágenes reales (etapa 2). Las estaciones con borde <span class="key"></span> celeste usan atención: el hilo de los Transformers empieza con LightGlue y llega a la reconstrucción 3D.</figcaption>
+  </figure>
+ </div>
+</section>
+
+<section class="band">
+ <div class="wrap why">
+  <div><h3>Geometría sin ruido</h3><p>Con correspondencias exactas, la matriz F, las líneas epipolares y la triangulación se entienden sin la distracción de los outliers.</p></div>
+  <div><h3>Matching con un propósito</h3><p>Al llegar a SIFT, ORB y LightGlue, el estudiante ya conoce el modelo (H o F) que RANSAC usa para separar los matches buenos de los malos.</p></div>
+  <div><h3>La atención como matching</h3><p>La atención compara cada parche con todos los demás, igual que un matcher compara descriptores. Por eso ViT se enseña después del matching clásico, y LightGlue es el puente.</p></div>
+  <div><h3>Integración al final</h3><p>La reconstrucción y la localización combinan todo: la ruta clásica paso a paso o un Transformer que aprende la geometría, y que se verifica con la misma geometría.</p></div>
+ </div>
+</section>
+
+<section class="band" style="padding-top:0">
+ <div class="wrap">
+  <h2>Las cinco etapas</h2>
+  <div class="stages" id="stages"></div>
+ </div>
+</section>
+
+<section class="band" style="padding-top:0">
+ <div class="wrap">
+  <h2>Cómo se conectan los Vision Transformers con lo anterior</h2>
+  <div class="att">
+   <div>
+    <p>Un ViT corta la imagen en parches de 16×16 píxeles. Cada parche se convierte en un vector (token) y se le suma una codificación de su posición. Luego, capa tras capa, cada token se actualiza mirando a todos los demás mediante atención.</p>
+    <p>La matriz Q Kᵀ es una tabla de similitud entre descriptores, la misma tabla que arma <code>BFMatcher</code> en la etapa 3. La diferencia es que el softmax la vuelve suave y entrenable: en vez de elegir un único vecino y aplicar el test de Lowe, la red mezcla la información de todos los parches según su parecido.</p>
+   </div>
+   <div>
+    <div class="eq">Atención(Q, K, V) = softmax( Q Kᵀ / √d ) · V</div>
+    <p class="sub" style="margin:0"><b>Self-attention:</b> Q, K y V vienen de la misma imagen, así que es un matching suave entre sus propios parches. <b>Cross-attention:</b> Q viene de una imagen y K, V de la otra, así que son correspondencias aprendidas entre las dos vistas. Es lo que hace LightGlue.</p>
+   </div>
+  </div>
+  <div style="overflow-x:auto">
+   <table class="stack" id="map-t">
+    <thead><tr><th>Pieza clásica</th><th>Etapa</th><th>Con Transformers</th><th>Lo que sigue usando de lo anterior</th></tr></thead>
+    <tbody id="tbody"></tbody>
+   </table>
+  </div>
+  <p class="lesson"><b>Los Transformers no reemplazan a la geometría: la aprenden de los datos.</b> Sus resultados se verifican y se refinan con las herramientas de las etapas 1 y 2. Además heredan los límites de sus datos de entrenamiento, como mostró LightGlue al fallar con rotaciones grandes en <code>clase_04/lightglue_matching.py</code>.</p>
+ </div>
+</section>
+
+<section class="band" style="padding-top:0">
+ <div class="wrap">
+  <h2>Dos rutas hacia una reconstrucción 3D</h2>
+  <p class="sub">El número indica en qué etapa del curso se ve cada paso.</p>
+  <div class="route"><h3>Ruta clásica, paso a paso (COLMAP)</h3><ol class="pipe" id="pipe1"></ol></div>
+  <div class="route"><h3>Ruta con Transformers, en una pasada (DUSt3R, VGGT)</h3><ol class="pipe t" id="pipe2"></ol></div>
+ </div>
+</section>
+
+<script>
+{
+const Z=[
+ {n:'Geometría proyectiva',c:'clase 02',q:'¿Cómo representar puntos, rectas y transformaciones de forma lineal?',
+  li:['Coordenadas homogéneas: x = (x, y, 1), definidas salvo escala','Recta por dos puntos l = x₁ × x₂; intersección x = l₁ × l₂','Puntos en el infinito y recta del infinito','Jerarquía: euclidiana, similitud, afín y proyectiva (homografía H, 8 grados de libertad)'],
+  eq:'x′ = H x',
+  f:['clase_02/03_puntos_lineas_homogeneas.py','clase_02/04_transformaciones_proyectivas.py','clase_02/05_jerarquia_transformaciones.py','clase_02/05_transformaciones2D.py','clase_02/06_escala2D_open3d.py'],
+  nota:'Da el lenguaje (matrices en coordenadas homogéneas) con que se escribe la cámara en la etapa siguiente.'},
+ {n:'Dos vistas y estéreo',c:'clase 03',q:'¿Qué relación hay entre dos imágenes de una misma escena?',
+  li:['Cámara pinhole: x = K [R | t] X','Restricción epipolar y línea epipolar l₂ = F x₁','Matriz esencial E = K₂ᵀ F K₁ y estimación con 8 puntos','Estéreo rectificado: profundidad a partir de la disparidad','Triangulación de puntos 3D'],
+  eq:'x₂ᵀ F x₁ = 0      Z = f · B / d',
+  f:['clase_03/ejemplo_simple_matriz_fundamental.py','clase_03/tutorial_open3d_matriz_fundamental__1.py'],
+  nota:'Aquí las correspondencias se suponen conocidas. Encontrarlas de forma automática es el problema de la etapa 3.'},
+ {n:'Correspondencias',c:'clase 04 (actual)',q:'¿Cómo encontrar de forma automática los mismos puntos en dos imágenes?',
+  li:['Detectores y descriptores: SIFT, RootSIFT y ORB (binario, distancia de Hamming)','Matching k-NN con el test de razón de Lowe','RANSAC con un modelo de las etapas 1 y 2 (H o F) para descartar outliers','Matching aprendido: SuperPoint + LightGlue, el primer Transformer del curso'],
+  eq:'d(1.er vecino) < 0.75 · d(2.º vecino)',
+  f:['clase_04/rootsift_matching.py','clase_04/lightglue_matching.py'],
+  nota:'Cierra el ciclo: con matches automáticos, F y E se estiman a partir de imágenes reales.'},
+ {n:'Transformers de visión',c:'próximas clases',vit:1,q:'¿Cómo aprende una red qué partes de una o dos imágenes se corresponden?',
+  li:['ViT: la imagen se corta en parches de 16×16 que se tratan como palabras (tokens), con codificación de posición','Self-attention: cada parche se compara con todos los demás; es un matching suave dentro de la imagen','Features autosupervisadas (DINOv2) como descriptores densos, uno por parche','Matching denso sin detector: LoFTR (atención cruzada) y RoMa (sobre DINOv2)'],
+  eq:'softmax( Q Kᵀ / √d ) · V',
+  f:['clase_04/lightglue_matching.py (LightGlue ya usa self- y cross-attention)'],
+  nota:'Q Kᵀ es la misma tabla de similitudes que arma un matcher de fuerza bruta, pero suave y entrenable de punta a punta.'},
+ {n:'Visión 3D moderna',c:'próximas clases',q:'¿Cómo pasar de muchas imágenes a un modelo 3D y saber dónde está la cámara?',
+  li:['Structure from Motion clásico: matching, E, triangulación y bundle adjustment (COLMAP)','Registro de nubes de puntos: FPFH + RANSAC + ICP','Profundidad desde una sola imagen con ViT: DPT, Depth Anything','Reconstrucción directa con Transformers: DUSt3R y MASt3R (dos vistas → mapa de puntos 3D) y VGGT (muchas vistas → cámaras, profundidad y puntos en una pasada)','Localización visual (PnP, correspondencias 2D-3D) y SLAM'],
+  eq:'min Σ ‖ xᵢⱼ − π(K, Rᵢ, tᵢ, Xⱼ) ‖²',
+  f:['clase_03/tutorial_alineacion.py (registro FPFH + ICP)'],
+  nota:'La ecuación es el bundle adjustment: ajusta a la vez cámaras y puntos para minimizar el error de reproyección. También se usa para refinar lo que predicen DUSt3R o VGGT.'}
+];
+// [etiqueta en dos líneas, zona, usa atención]
+const S=[
+ [['Coordenadas','homogéneas'],0],[['Transf. 2D y','homografía'],0],[['Jerarquía','proyectiva'],0],
+ [['Cámara','pinhole'],1],[['Geometría','epipolar F, E'],1],[['Estéreo y','profundidad'],1],
+ [['SIFT, ORB','descriptores'],2],[['Lowe +','RANSAC'],2],[['SuperPoint +','LightGlue'],2,1],
+ [['ViT: parches','y atención'],3,1],[['DINOv2','features'],3,1],[['LoFTR, RoMa','matching denso'],3,1],
+ [['SfM clásico','y registro'],4],[['DUSt3R, VGGT','3D directo'],4,1],[['Localización','y SLAM'],4]
+];
+const T=[
+ ['Descriptor SIFT u ORB, diseñado a mano','3','Features DINOv2, una por parche y aprendidas','La idea de describir un entorno local y comparar descriptores'],
+ ['Vecino más cercano y test de Lowe','3','Cross-attention: LightGlue, LoFTR, RoMa','RANSAC con un modelo H o F para validar los matches'],
+ ['Profundidad por estéreo: Z = f·B/d','2','Profundidad monocular: DPT, Depth Anything','El modelo pinhole para convertir profundidad en puntos 3D'],
+ ['F o E, triangulación y bundle adjustment','2 y 5','DUSt3R, MASt3R y VGGT: cámaras y puntos 3D en una pasada','K [R | t], la reproyección para medir el error y el bundle adjustment para refinar'],
+ ['Recuperación de imágenes para localizar','5','Descriptores globales con DINOv2 (p. ej. AnyLoc)','PnP + RANSAC para calcular la pose final']
+];
+const P1=[['Imágenes','varias vistas',''],['Detectar y describir','SIFT, SuperPoint','3'],['Matching','Lowe o LightGlue','3'],['RANSAC + E','geometría robusta','2'],['Triangulación','puntos 3D','2'],['Bundle adjustment','optimización global','5'],['Nube 3D y poses','modelo y cámaras','5']];
+const P2=[['Imágenes','varias vistas',''],['Encoder ViT','parches y atención','4'],['Atención entre vistas','correspondencias implícitas','4'],['Mapas de puntos y cámaras','predichos por la red','5'],['Alineación y refinado','bundle adjustment opcional','2 y 5'],['Nube 3D y poses','modelo y cámaras','5']];
+const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+document.getElementById('stages').innerHTML=Z.map((z,i)=>`<article class="st${z.vit?' vit':''}">
+ <header><span class="dot">${i+1}</span><div><h3>${esc(z.n)}</h3><div class="cl">${esc(z.c)}</div></div></header>
+ <p class="q">${esc(z.q)}</p>
+ <ul>${z.li.map(l=>`<li>${esc(l)}</li>`).join('')}</ul>
+ <div class="eq">${esc(z.eq)}</div>
+ <p class="files">Scripts del curso:<br>${z.f.map(f=>`<code>${esc(f)}</code>`).join('<br>')}</p>
+ <p class="note">${esc(z.nota)}</p></article>`).join('');
+
+const H4=['Pieza clásica','Etapa','Con Transformers','Lo que sigue usando'];
+document.getElementById('tbody').innerHTML=T.map(r=>`<tr>${r.map((c,j)=>`<td data-l="${H4[j]}"${j==1?' class="n"':''}>${esc(c)}</td>`).join('')}</tr>`).join('');
+
+const pipe=(id,P)=>document.getElementById(id).innerHTML=P.map(p=>`<li><b>${esc(p[0])}</b><span>${esc(p[1])}${p[2]?` (etapa ${p[2]})`:''}</span></li>`).join('');
+pipe('pipe1',P1);pipe('pipe2',P2);
+
+const fig=document.getElementById('fig'),s=document.getElementById('map');
+const LIME='#e6f5c8',G='#00463c',CO='#ff6f59',SKY='#8fd3ff';
+const defs=`<defs><marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="${LIME}"/></marker></defs>`;
+const txt=(x,y,t,o='')=>`<text x="${x}" y="${y}" ${o}>${esc(t)}</text>`;
+const zoneHead=(z,i,x,y)=>txt(x,y,z.n,`fill="#fff" font-size="15" font-weight="700"`)+txt(x,y+19,z.c,`fill="${i==2?CO:LIME}" font-size="13" font-weight="${i==2?600:400}"`);
+const station=(x,y,st,r)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="#fff" stroke="${st[2]?SKY:G}" stroke-width="${st[2]?5:4}"/>`;
+
+function horizontal(W){
+ // Etiquetas alternadas arriba y abajo de la línea para que no choquen
+ const H=268,mx=4,n=Z.length,cw=(W-2*mx)/n,ly=136;let o=defs;
+ const xs=S.map((st,k)=>mx+cw*st[1]+cw*((k%3)+.5)/3);
+ Z.forEach((z,i)=>{
+  o+=`<rect x="${mx+i*cw+3}" y="4" width="${cw-6}" height="${H-8}" rx="8" fill="${z.vit?SKY:'#fff'}" fill-opacity="${z.vit?.16:(i%2?.1:.05)}"/>`;
+  o+=zoneHead(z,i,mx+i*cw+14,28);
+ });
+ o+=`<line x1="${xs[0]-24}" y1="${ly}" x2="${xs[S.length-1]+24}" y2="${ly}" stroke="${LIME}" stroke-width="8" stroke-linecap="round"/>`;
+ const a=xs[7],b=xs[4],y0=ly+62,y1=ly+102;
+ o+=`<path d="M${a},${y0} C${a},${y1} ${b},${y1} ${b},${y0}" fill="none" stroke="${LIME}" stroke-width="2.5" stroke-dasharray="6 5" marker-end="url(#ah)"/>`;
+ o+=txt((a+b)/2,y1+12,'las correspondencias estiman F',`fill="${LIME}" font-size="13" text-anchor="middle"`);
+ xs.forEach((x,k)=>{
+  o+=station(x,ly,S[k],10);
+  const up=k%2==1,L=S[k][0];
+  L.forEach((l,j)=>o+=txt(x,up?ly-40+j*16:ly+32+j*16,l,`fill="#fff" font-size="13" text-anchor="middle"`));
+ });
+ return [H,o];
+}
+
+function vertical(W){
+ const lx=26,tx=52,step=38,head=56;let y=6,o=defs,ys=[];
+ Z.forEach((z,i)=>{
+  const h=head+3*step+8;
+  o+=`<rect x="2" y="${y}" width="${W-4}" height="${h}" rx="8" fill="${z.vit?SKY:'#fff'}" fill-opacity="${z.vit?.16:(i%2?.1:.05)}"/>`;
+  o+=zoneHead(z,i,tx,y+24);
+  for(let j=0;j<3;j++)ys.push(y+head+j*step+14);
+  y+=h+6;
+ });
+ const H=y;
+ o+=`<line x1="${lx}" y1="${ys[0]-30}" x2="${lx}" y2="${ys[ys.length-1]+24}" stroke="${LIME}" stroke-width="7" stroke-linecap="round"/>`;
+ const ex=Math.min(W-14,300),sx=ex-46;
+ o+=`<path d="M${sx},${ys[7]} C${ex},${ys[7]} ${ex},${ys[4]} ${sx},${ys[4]}" fill="none" stroke="${LIME}" stroke-width="2.5" stroke-dasharray="6 5" marker-end="url(#ah)"/>`;
+ ys.forEach((yy,k)=>{
+  o+=station(lx,yy,S[k],9);
+  o+=txt(tx,yy+5,S[k][0].join(' '),`fill="#fff" font-size="14"`);
+ });
+ return [H,o];
+}
+
+const draw=()=>{
+ const W=fig.clientWidth;if(!W)return;
+ const [H,o]=W>=1000?horizontal(W):vertical(W);
+ if(fig.style.height!==H+'px')fig.style.height=H+'px';
+ s.setAttribute('viewBox',`0 0 ${W} ${H}`);
+ s.innerHTML=o;
+};
+const ro=new ResizeObserver(draw);ro.observe(fig);
+draw();
+}
+</script>
+</body>
+</html>

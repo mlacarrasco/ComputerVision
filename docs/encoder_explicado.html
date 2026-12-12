@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Encoder convolucional paso a paso</title>
+<meta name="claude:search" content="Explicador interactivo de un encoder convolucional de dos capas en PyTorch: una imagen de 32x32 se reduce a 16x16 y luego a 8x8 mientras los canales crecen de 1 a 16 y a 32. Se ve un kernel de 3x3 con stride 2 y padding 1 recorriendo la imagen, la fórmula del tamaño de salida, el conteo de parámetros, ReLU y el campo receptivo. Es como una lámina técnica animada de una CNN.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0a0d18);--ink:light-dark(#0b0f1a,#e8ecf8);--mut:light-dark(#4a5368,#9aa3ba);
+--cob:#1240e0;--zone:light-dark(#eef2ff,#131a33);--line:light-dark(#c9d3f5,#26305a);
+--acc:#ff4f00;--hi:light-dark(#1240e0,#7d9bff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",system-ui,sans-serif;line-height:1.08;margin:0}
+h1{font-size:clamp(30px,4.6vw,48px);font-weight:700}
+h2{font-size:clamp(22px,2.6vw,30px);font-weight:600;margin-bottom:12px}
+h3{font-size:18px;font-weight:600;margin-bottom:6px}
+p{margin:0 0 12px;max-width:68ch}
+code,pre{font-family:"JetBrains Mono",ui-monospace,monospace}
+.band{padding-block:clamp(26px,4vw,56px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.top{background:var(--cob);color:#fff}
+.top p{color:#dfe6ff;font-size:17px;margin-top:10px}
+.top code{background:rgba(255,255,255,.14);padding:1px 6px;border-radius:4px}
+.zone{background:var(--zone)}
+/* pipeline */
+.pipe{display:flex;align-items:flex-end;gap:clamp(6px,1.6vw,22px);flex-wrap:wrap;margin-top:22px}
+.stage{display:flex;flex-direction:column;align-items:center;gap:8px}
+.vol{position:relative}
+.vol span{position:absolute;inset:0;border:1.5px solid var(--hi);background:color-mix(in srgb,var(--hi) 12%,transparent)}
+.dim{font:600 15px "JetBrains Mono",monospace}
+.cap{font-size:13px;color:var(--mut);text-align:center}
+.op{align-self:center;text-align:center;font:500 13px "JetBrains Mono",monospace;color:#fff;padding-bottom:34px}
+.op b{display:block;font-size:22px;line-height:1}
+/* demo */
+.demo{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:clamp(16px,3vw,40px);align-items:start}
+@media(max-width:820px){.demo{grid-template-columns:minmax(0,1fr)}}
+.grids{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.grids figure{margin:0;flex:1 1 200px}
+.grids figcaption{font-size:13px;color:var(--mut);margin-top:6px}
+svg{display:block;width:100%;height:auto}
+.arrow{font:600 22px "Space Grotesk";color:var(--acc)}
+.ctrl{display:flex;flex-wrap:wrap;gap:10px;margin:16px 0}
+button{font:600 15px Inter,sans-serif;min-height:44px;padding:0 16px;border-radius:8px;border:1.5px solid var(--cob);background:transparent;color:var(--hi);cursor:pointer}
+button.on,button:hover{background:var(--cob);color:#fff}
+button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+label{font-size:14px;color:var(--mut);display:flex;align-items:center;gap:10px;flex:1 1 220px}
+input[type=range]{flex:1;accent-color:var(--cob);height:44px}
+.read{background:var(--zone);border-radius:10px;padding:14px 16px;font:14px/1.6 "JetBrains Mono",monospace;overflow-x:auto}
+.read b{color:var(--acc)}
+.mini{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;width:120px;margin:8px 0}
+.mini div{aspect-ratio:1;display:grid;place-items:center;font:600 12px "JetBrains Mono";background:var(--zone);border-radius:3px}
+/* cards row */
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:clamp(16px,2.5vw,32px)}
+.big{font:700 clamp(34px,4vw,46px)/1 "Space Grotesk";color:var(--hi)}
+.formula{font:600 clamp(14px,1.45vw,18px) "JetBrains Mono",monospace;margin:10px 0 14px;overflow-x:auto;white-space:nowrap}
+.formula i{color:var(--acc);font-style:normal}
+.bars{display:grid;gap:8px;margin-top:10px}
+.bar{display:grid;grid-template-columns:7.5em minmax(0,1fr) 5em;gap:10px;align-items:center;font-size:14px}
+.bar i{display:block;height:16px;background:var(--cob);border-radius:3px}
+.bar span:last-child{font:600 14px "JetBrains Mono";text-align:right}
+/* code */
+pre{background:light-dark(#0b0f1a,#05070e);color:#e8ecf8;border-radius:10px;padding:18px;font-size:14px;line-height:1.7;overflow-x:auto;margin:0}
+pre .c{color:#8fa2d8}pre .k{color:#ff8a4c}pre .n{color:#9fe3a8}
+.legend{display:grid;gap:10px;margin-top:14px}
+.legend div{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;align-items:baseline}
+.legend code{font-weight:600;color:var(--acc);white-space:nowrap}
+.relu{display:grid;gap:6px;margin-top:10px}.relu svg{background:var(--zone);border-radius:8px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+
+<header class="band top">
+  <div class="wrap">
+    <h1>El encoder: menos píxeles, más canales</h1>
+    <p>Dos convoluciones de 3×3 con <code>stride=2</code> llevan la imagen de <b>1×32×32</b> a <b>32×8×8</b>: cada capa divide el alto y el ancho por 2 y aumenta el número de canales.</p>
+    <div class="pipe" id="pipe"></div>
+  </div>
+</header>
+
+<section class="band">
+  <div class="wrap demo">
+    <div>
+      <h2>Cómo se mueve el kernel</h2>
+      <div class="grids">
+        <figure><svg id="gIn"></svg><figcaption id="capIn"></figcaption></figure>
+        <div class="arrow">→</div>
+        <figure><svg id="gOut"></svg><figcaption id="capOut"></figcaption></figure>
+      </div>
+      <div class="ctrl">
+        <button id="b1" class="on">capa1: 32 → 16</button>
+        <button id="b2">capa2: 16 → 8</button>
+        <button id="play">Pausar</button>
+        <button id="step">Paso</button>
+        <label for="pos">Posición <input type="range" id="pos" min="0" max="255" value="0"></label>
+      </div>
+    </div>
+    <div>
+      <h3>Lo que pasa en una posición</h3>
+      <p>El kernel de 3×3 multiplica los 9 valores que cubre, suma y agrega el sesgo; ReLU deja el resultado si es positivo y lo vuelve 0 si es negativo. Luego salta <b>2 píxeles</b> (stride) y repite.</p>
+      <div class="read" id="read"></div>
+      <p style="margin-top:14px;font-size:14px;color:var(--mut)">El borde gris claro es el <b>padding=1</b>: un anillo de ceros que permite centrar el kernel también en la primera fila y columna. El kernel mostrado es un detector de bordes fijo, solo para ilustrar; en la red entrenada sus 9 pesos se aprenden. En capa2 se muestra solo 1 de los 16 canales de entrada.</p>
+    </div>
+  </div>
+</section>
+
+<section class="band zone">
+  <div class="wrap cols">
+    <div>
+      <h2>Tamaño de salida</h2>
+      <div class="formula">n_out = ⌊(n + 2p − k) / s⌋ + 1</div>
+      <div class="formula">capa1: ⌊(<i>32</i> + 2 − 3) / 2⌋ + 1 = <i>16</i></div>
+      <div class="formula">capa2: ⌊(<i>16</i> + 2 − 3) / 2⌋ + 1 = <i>8</i></div>
+      <p>Con k=3 y p=1, el padding compensa el kernel; el stride 2 es el que divide por dos.</p>
+    </div>
+    <div>
+      <h2>Parámetros</h2>
+      <p>Cada canal de salida tiene <b>un kernel que atraviesa todos los canales de entrada</b>, más un sesgo.</p>
+      <div class="bars" id="params"></div>
+      <p style="margin-top:12px">capa2 tiene 29 veces más pesos que capa1: cada uno de sus 32 kernels mide 3×3×<b>16</b>.</p>
+    </div>
+    <div>
+      <h2>Cuántos números hay</h2>
+      <div class="bars" id="nums"></div>
+      <p style="margin-top:12px">El latente (2048) es <b>más chico que la imagen</b> en resolución (8×8 vs 32×32), pero tiene 32 "vistas" distintas de cada zona: es el cuello de botella.</p>
+    </div>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap cols">
+    <div>
+      <h2>Canales: un kernel por canal</h2>
+      <svg id="chan" viewBox="0 0 420 230" role="img" aria-label="Un volumen de 16 canales y un kernel de 3x3x16 que produce un valor en un canal de salida"></svg>
+      <p>En capa2, cada uno de los 32 kernels es un cubito de <b>3×3×16</b>: mira 3×3 posiciones de los 16 canales a la vez y produce <b>un</b> número. 32 kernels → 32 canales de salida.</p>
+    </div>
+    <div>
+      <h2>ReLU: lo negativo se apaga</h2>
+      <div class="relu"><svg id="relu" viewBox="0 0 400 180" role="img" aria-label="Valores antes y después de ReLU"></svg></div>
+      <p style="margin-top:10px">Arriba los valores antes de ReLU; abajo, después: <code>max(0, x)</code>. Los negativos (naranja) quedan en 0. Sin esta no linealidad, dos convoluciones seguidas serían una sola convolución lineal. Por eso en <code>encoder_decoder_paso_a_paso.py</code> algunos canales quedan en cero: sus valores siempre fueron negativos.</p>
+    </div>
+    <div>
+      <h2>Campo receptivo</h2>
+      <svg id="rf" viewBox="0 0 220 220" role="img" aria-label="Campo receptivo: 3x3 píxeles para capa1 y 7x7 píxeles para capa2"></svg>
+      <p>Un valor de capa1 ve <b>3×3</b> píxeles de la imagen. Un valor del latente ve 3×3 de capa1, que cubren <b>7×7</b> píxeles: cada capa amplía lo que "ve" cada número.</p>
+    </div>
+  </div>
+</section>
+
+<section class="band zone">
+  <div class="wrap cols">
+    <div>
+      <h2>El código, línea por línea</h2>
+<pre><span class="k">class</span> <span class="n">Encoder</span>(nn.Module):
+    <span class="c">"""1x32x32 -> 32x8x8."""</span>
+    <span class="k">def</span> __init__(self):
+        super().__init__()
+        self.capa1 = nn.Sequential(
+            nn.Conv2d(<span class="k">1</span>, <span class="k">16</span>, <span class="k">3</span>, stride=<span class="k">2</span>, padding=<span class="k">1</span>),
+            nn.ReLU())                   <span class="c"># 32 -> 16</span>
+        self.capa2 = nn.Sequential(
+            nn.Conv2d(<span class="k">16</span>, <span class="k">32</span>, <span class="k">3</span>, stride=<span class="k">2</span>, padding=<span class="k">1</span>),
+            nn.ReLU())                   <span class="c"># 16 -> 8</span>
+
+    <span class="k">def</span> forward(self, x):
+        <span class="k">return</span> self.capa2(self.capa1(x))</pre>
+    </div>
+    <div>
+      <h2>Qué significa cada número</h2>
+      <div class="legend">
+        <div><code>1</code><span>canales de entrada: la imagen es gris (RGB sería 3).</span></div>
+        <div><code>16</code><span>canales de salida = 16 kernels distintos = 16 mapas de 16×16.</span></div>
+        <div><code>3</code><span>tamaño del kernel: 3×3 píxeles.</span></div>
+        <div><code>stride=2</code><span>el kernel salta de 2 en 2 → la salida tiene la mitad de alto y ancho.</span></div>
+        <div><code>padding=1</code><span>un anillo de ceros alrededor para que el kernel quepa en los bordes.</span></div>
+        <div><code>ReLU()</code><span>max(0, x) en cada valor.</span></div>
+        <div><code>16, 32</code><span>capa2 recibe los 16 canales de capa1 y produce 32.</span></div>
+        <div><code>forward</code><span>aplica capa1 y su salida entra a capa2: (B,1,32,32) → (B,16,16,16) → (B,32,8,8).</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script>
+{
+const NS = "http://www.w3.org/2000/svg";
+const cs = getComputedStyle(document.documentElement);
+
+// ---------- imagen de ejemplo: círculo + ruido (como imagenes_sinteticas) ----------
+let seed = 7;
+const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const N = 32;
+const img = [];
+for (let y = 0; y < N; y++) { img.push([]);
+  for (let x = 0; x < N; x++) {
+    const m = (x - 13) ** 2 + (y - 15) ** 2 <= 49 ? 1 : 0;
+    img[y].push(0.7 * m + 0.3 * rnd());
+  } }
+const K = [[-1, -1, -1], [-1, 8, -1], [-1, -1, -1]];   // detector de bordes ilustrativo
+const conv = (a, b) => {                                // stride 2, padding 1, ReLU
+  const n = a.length, o = Math.floor((n + 2 - 3) / 2) + 1, out = [];
+  for (let i = 0; i < o; i++) { out.push([]);
+    for (let j = 0; j < o; j++) { let s = b;
+      for (let u = 0; u < 3; u++) for (let v = 0; v < 3; v++) {
+        const y = 2 * i + u - 1, x = 2 * j + v - 1;
+        if (y >= 0 && y < n && x >= 0 && x < n) s += K[u][v] * a[y][x];
+      }
+      out[i].push({ pre: s, val: Math.max(0, s) });
+    } }
+  return out;
+};
+const c1 = conv(img, -0.4);
+const c1v = c1.map(r => r.map(c => c.val));
+const c2 = conv(c1v.map(r => r.map(v => v / 3)), -0.2);
+
+// ---------- pipeline de volúmenes ----------
+const pipe = [
+  { d: "1×32×32", c: 1, s: 32, cap: "imagen" },
+  { op: "capa1", t: "Conv 1→16\nk3 s2 p1\n+ ReLU" },
+  { d: "16×16×16", c: 16, s: 16, cap: "16 mapas de 16×16" },
+  { op: "capa2", t: "Conv 16→32\nk3 s2 p1\n+ ReLU" },
+  { d: "32×8×8", c: 32, s: 8, cap: "latente" },
+];
+document.getElementById("pipe").innerHTML = pipe.map(p => {
+  if (p.op) return `<div class="op"><b>→</b>${p.t.replace(/\n/g, "<br>")}</div>`;
+  const side = 14 + p.s * 3.1, depth = Math.min(p.c, 32), off = 2.6;
+  const layers = Array.from({ length: Math.min(depth, 12) }, (_, i) => {
+    const k = depth === 1 ? 0 : i * (depth - 1) / (Math.min(depth, 12) - 1);
+    return `<span style="transform:translate(${k * off}px,${-k * off}px)"></span>`;
+  }).join("");
+  const ext = (depth - 1) * off;
+  return `<div class="stage"><div class="vol" style="width:${side + ext}px;height:${side + ext}px">
+    <div style="position:absolute;left:0;bottom:0;width:${side}px;height:${side}px">${layers}</div></div>
+    <div class="dim">${p.d}</div><div class="cap">${p.cap}</div></div>`;
+}).join("");
+
+// ---------- grillas animadas ----------
+const gIn = document.getElementById("gIn"), gOut = document.getElementById("gOut");
+let capa = 1, pos = 0, timer = null;
+const gray = v => { const g = Math.round(255 * Math.max(0, Math.min(1, v))); return `rgb(${g},${g},${g})`; };
+
+function draw() {
+  const src = capa === 1 ? img : c1v.map(r => r.map(v => v / 3));
+  const res = capa === 1 ? c1 : c2;
+  const n = src.length, o = res.length, P = n + 2;
+  const cell = 10, W = P * cell;
+  const i = Math.floor(pos / o) % o, j = pos % o;
+  // entrada con padding
+  let s = "";
+  for (let y = 0; y < P; y++) for (let x = 0; x < P; x++) {
+    const pad = y === 0 || x === 0 || y === P - 1 || x === P - 1;
+    const f = pad ? "var(--zone)" : gray(src[y - 1][x - 1]);
+    s += `<rect x="${x * cell}" y="${y * cell}" width="${cell}" height="${cell}" fill="${f}" stroke="var(--line)" stroke-width="${pad ? .6 : .2}"/>`;
+  }
+  // centros visitados por el kernel (stride 2)
+  for (let a = 0; a < o; a++) for (let b = 0; b < o; b++)
+    s += `<circle cx="${(2 * b + 1.5) * cell}" cy="${(2 * a + 1.5) * cell}" r="1.4" fill="var(--hi)" opacity=".55"/>`;
+  s += `<rect x="${2 * j * cell}" y="${2 * i * cell}" width="${3 * cell}" height="${3 * cell}" fill="none" stroke="#ff4f00" stroke-width="2.6"/>`;
+  gIn.setAttribute("viewBox", `0 0 ${W} ${W}`); gIn.innerHTML = s;
+  // salida
+  const oc = W / o; let t = "";
+  const mx = Math.max(...res.flat().map(c => c.val)) || 1;
+  for (let a = 0; a < o; a++) for (let b = 0; b < o; b++) {
+    const k = a * o + b, done = k <= pos;
+    t += `<rect x="${b * oc}" y="${a * oc}" width="${oc}" height="${oc}" fill="${done ? gray(res[a][b].val / mx) : "var(--zone)"}" stroke="var(--line)" stroke-width=".4"/>`;
+  }
+  t += `<rect x="${j * oc}" y="${i * oc}" width="${oc}" height="${oc}" fill="none" stroke="#ff4f00" stroke-width="2.6"/>`;
+  gOut.setAttribute("viewBox", `0 0 ${W} ${W}`); gOut.innerHTML = t;
+  document.getElementById("capIn").textContent = capa === 1
+    ? `Entrada 32×32 (+ padding = 34×34). Puntos: centros visitados con stride 2.`
+    : `Entrada: 1 de los 16 canales de capa1, 16×16 (+ padding).`;
+  document.getElementById("capOut").textContent = capa === 1
+    ? `Salida de 1 de los 16 kernels: 16×16. Posición (${i}, ${j}).`
+    : `Salida de 1 de los 32 kernels: 8×8. Posición (${i}, ${j}).`;
+  // lectura numérica
+  const vals = [];
+  for (let u = 0; u < 3; u++) for (let v = 0; v < 3; v++) {
+    const y = 2 * i + u - 1, x = 2 * j + v - 1;
+    vals.push(y >= 0 && y < n && x >= 0 && x < n ? src[y][x] : 0);
+  }
+  const c = res[i][j];
+  document.getElementById("read").innerHTML =
+    `ventana en la entrada: filas ${2 * i - 1}…${2 * i + 1}, columnas ${2 * j - 1}…${2 * j + 1}<br>` +
+    `<div class="mini">${vals.map(v => `<div>${v.toFixed(2)}</div>`).join("")}</div>` +
+    `Σ (kernel × ventana) + sesgo = <b>${c.pre.toFixed(2)}</b><br>` +
+    `ReLU → <b>${c.val.toFixed(2)}</b>${c.pre < 0 ? "  (era negativo → 0)" : ""}`;
+  document.getElementById("pos").max = o * o - 1;
+  document.getElementById("pos").value = pos;
+}
+
+const total = () => (capa === 1 ? 16 : 8) ** 2;
+const tick = () => { pos = (pos + 1) % total(); draw(); };
+const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const playBtn = document.getElementById("play");
+function setPlay(on) {
+  clearInterval(timer); timer = on ? setInterval(tick, capa === 1 ? 140 : 380) : null;
+  playBtn.textContent = on ? "Pausar" : "Reproducir";
+}
+playBtn.onclick = () => setPlay(!timer);
+document.getElementById("step").onclick = () => { setPlay(false); tick(); };
+document.getElementById("pos").oninput = e => { setPlay(false); pos = +e.target.value; draw(); };
+const b1 = document.getElementById("b1"), b2 = document.getElementById("b2");
+const setCapa = k => { capa = k; pos = 0; b1.classList.toggle("on", k === 1); b2.classList.toggle("on", k === 2);
+  if (timer) setPlay(true); draw(); };
+b1.onclick = () => setCapa(1); b2.onclick = () => setCapa(2);
+
+// ---------- barras: parámetros y números ----------
+const bars = (id, rows) => {
+  const mx = Math.max(...rows.map(r => r[1]));
+  document.getElementById(id).innerHTML = rows.map(([l, v, d]) =>
+    `<div class="bar"><span>${l}</span><i style="width:${Math.max(2, 100 * v / mx)}%"></i><span>${v.toLocaleString("es-CL")}</span></div>
+     <div style="font-size:13px;color:var(--mut);margin:-4px 0 4px">${d}</div>`).join("");
+};
+bars("params", [["capa1", 160, "16 kernels × (1×3×3) + 16 sesgos"],
+                ["capa2", 4640, "32 kernels × (16×3×3) + 32 sesgos"]]);
+bars("nums", [["imagen", 1024, "1 × 32 × 32"], ["capa1", 4096, "16 × 16 × 16"], ["latente", 2048, "32 × 8 × 8"]]);
+
+// ---------- canales: volumen 16 y kernel 3x3x16 ----------
+{
+  let s = "";
+  const ox = 20, oy = 196, sz = 120, d = 16, st = 4.2, A = "#ff4f00";
+  for (let k = d - 1; k >= 0; k--)
+    s += `<rect x="${ox + k * st}" y="${oy - sz - k * st}" width="${sz}" height="${sz}" fill="var(--bg)" stroke="var(--hi)" stroke-width="1"/>`;
+  // kernel como cubo: cara frontal (canal 0), cara trasera (canal 15) y aristas
+  const kx = ox + 40, ky = oy - sz + 30, ks = 24, D = (d - 1) * st;
+  s += `<rect x="${kx + D}" y="${ky - D}" width="${ks}" height="${ks}" fill="${A}" fill-opacity=".25" stroke="${A}" stroke-width="1.5"/>`;
+  for (const [a, b] of [[0, 0], [ks, 0], [0, ks], [ks, ks]])
+    s += `<line x1="${kx + a}" y1="${ky + b}" x2="${kx + a + D}" y2="${ky + b - D}" stroke="${A}" stroke-width="1.5"/>`;
+  s += `<rect x="${kx}" y="${ky}" width="${ks}" height="${ks}" fill="${A}" fill-opacity=".7" stroke="${A}" stroke-width="1.5"/>`;
+  s += `<text x="${kx + D + ks + 8}" y="${ky - D + 4}" font-size="13" fill="${A}" font-family="JetBrains Mono">kernel 3×3×16</text>`;
+  s += `<text x="${ox}" y="${oy + 24}" font-size="13" fill="currentColor" font-family="JetBrains Mono">16×16×16 (capa1)</text>`;
+  s += `<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="${A}"/></marker></defs>`;
+  s += `<line x1="${ox + 200}" y1="${oy - 70}" x2="296" y2="${oy - 70}" stroke="${A}" stroke-width="2" marker-end="url(#ah)"/>`;
+  const gx = 306, gy = oy - 112, gc = 11;
+  for (let a = 0; a < 8; a++) for (let b = 0; b < 8; b++)
+    s += `<rect x="${gx + b * gc}" y="${gy + a * gc}" width="${gc}" height="${gc}" fill="${a === 3 && b === 1 ? A : "var(--zone)"}" stroke="var(--line)" stroke-width=".6"/>`;
+  s += `<text x="${gx}" y="${oy + 24}" font-size="13" fill="currentColor" font-family="JetBrains Mono">1 canal 8×8</text>`;
+  s += `<text x="${gx}" y="${gy - 8}" font-size="13" fill="var(--mut)" font-family="Inter">un número</text>`;
+  const ch = document.getElementById("chan"); ch.innerHTML = s; ch.style.color = "var(--ink)";
+}
+
+// ---------- ReLU ----------
+{
+  const xs = Array.from({ length: 20 }, (_, k) => Math.sin(k * 0.9) * 0.8 + Math.cos(k * 2.3) * 0.4);
+  const w = 400 / xs.length, h = 30, A = "#ff4f00";
+  let s = `<text x="8" y="16" font-size="12" fill="var(--mut)" font-family="Inter">antes</text>
+           <text x="8" y="106" font-size="12" fill="var(--mut)" font-family="Inter">después de ReLU</text>`;
+  const fila = (y0, f) => {
+    s += `<line x1="0" x2="400" y1="${y0}" y2="${y0}" stroke="var(--mut)" stroke-width="1"/>`;
+    xs.forEach((v, k) => {
+      const u = f(v), x = k * w + 3, bw = w - 6;
+      if (u > 0) s += `<rect x="${x}" y="${y0 - u * h}" width="${bw}" height="${u * h}" fill="var(--cob)"/>`;
+      else if (u < 0) s += `<rect x="${x}" y="${y0}" width="${bw}" height="${-u * h}" fill="${A}"/>`;
+      else s += `<rect x="${x}" y="${y0 - 2}" width="${bw}" height="4" fill="${A}"/>`;
+    });
+  };
+  fila(55, v => v);
+  fila(160, v => (v > 0 ? v : 0));
+  document.getElementById("relu").innerHTML = s;
+}
+
+// ---------- campo receptivo ----------
+{
+  const c = 20, n = 9; let s = "";
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const in7 = x >= 1 && x <= 7 && y >= 1 && y <= 7, in3 = x >= 3 && x <= 5 && y >= 3 && y <= 5;
+    s += `<rect x="${10 + x * c}" y="${10 + y * c}" width="${c}" height="${c}" fill="${in3 ? "#ff4f00" : in7 ? "color-mix(in srgb, var(--hi) 35%, transparent)" : "var(--zone)"}" stroke="var(--line)" stroke-width=".8"/>`;
+  }
+  s += `<text x="${10 + 4.5 * c}" y="${10 + 4.65 * c}" text-anchor="middle" font-size="12" fill="#fff" font-family="JetBrains Mono" font-weight="600">3×3</text>`;
+  s += `<text x="${10 + 4.5 * c}" y="${10 + 1.7 * c}" text-anchor="middle" font-size="12" fill="var(--ink)" font-family="JetBrains Mono" font-weight="600">7×7</text>`;
+  document.getElementById("rf").innerHTML = s;
+}
+
+draw();
+if (!reduced) setPlay(true); else setPlay(false);
+}
+</script>
+</body>
+</html>
