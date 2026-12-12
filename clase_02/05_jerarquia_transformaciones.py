@@ -13,9 +13,6 @@ transformación euclidiana es  R' = R^T,  t' = -R^T t.
 import matplotlib.pyplot as plt
 import numpy as np
 
-from vcutils import mostrar
-
-
 def euclidiana(theta, tx, ty):
     c, s = np.cos(theta), np.sin(theta)
     return np.array([[c, -s, tx], [s, c, ty], [0, 0, 1]])
