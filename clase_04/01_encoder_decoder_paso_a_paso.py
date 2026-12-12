@@ -19,7 +19,8 @@ import torch.nn.functional as F
 
 torch.manual_seed(0)
 
-#mirar esto https://claude.ai/artifact/EEHVuDTQAT9KrUzMP9dxbt
+#mirar demo en:  https://claude.ai/artifact/EEHVuDTQAT9KrUzMP9dxbt
+#https://claude.ai/artifact/HfpSNZ3Tdq7Jj1kQWMb17t
 # ----------------------------------------------------------------------------
 # Datos sintéticos
 # ----------------------------------------------------------------------------
@@ -96,6 +97,7 @@ class EncoderDecoder(nn.Module):
 # ----------------------------------------------------------------------------
 # Paso 3. U-Net mínimo: el decoder recibe también los mapas del encoder
 # ----------------------------------------------------------------------------
+#revisar arquitectura:https://claude.ai/artifact/HfpSNZ3Tdq7Jj1kQWMb17t
 class UNetMini(nn.Module):
     def __init__(self, canales_salida=1):
         super().__init__()
