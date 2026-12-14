@@ -14,15 +14,25 @@ primera vez. Trae la K real de la cámara y la pose real de cada foto, así que
 podemos comparar la rotación estimada con la verdadera.
 Par por defecto: fotos 12 y 18 -> la cámara gira ~41° y se mueve ~45 cm.
 
-Ejecutar:  python clase_03/fundamental_open3d.py
+Ejecutar:  python clase_03/02_fundamental_open3d.py
 Para probar otro par, cambia I1 e I2 abajo (0..32).
+
+Google Colab:
+    1. Subir este archivo (panel Archivos, a la izquierda) o clonar el repositorio.
+    2. En una celda:   !pip install -q open3d
+                       %run 02_fundamental_open3d.py
+    En Colab no se pueden abrir ventanas de Open3D: la vista 3D (paso 6) se
+    dibuja con Plotly dentro de la celda. En el computador se usa Open3D.
 """
+
+import sys
 
 import cv2
 import matplotlib.pyplot as plt
 import numpy as np
 import open3d as o3d
 
+EN_COLAB = "google.colab" in sys.modules
 # ----------------------------------------------------------------------------
 # Parámetros (editar aquí)
 # ----------------------------------------------------------------------------
@@ -185,10 +195,32 @@ ext2[:3, :3], ext2[:3, 3] = R, t.ravel()
 cam2 = o3d.geometry.LineSet.create_camera_visualization(w, h, K, ext2, escala)
 cam2.paint_uniform_color([0.2, 0.4, 0.9])            # azul
 
-plt.show()   # cerrar las figuras para abrir la vista 3D
-o3d.visualization.draw_geometries(
-    [pcd, cam1, cam2],
-    window_name="Cámara 1 (rojo), cámara 2 (azul)",
-    width=1280, height=800,
-    front=[0, -0.3, -1], lookat=np.median(X, axis=0), up=[0, -1, 0], zoom=0.6,
-)
+titulo = "Cámara 1 (rojo), cámara 2 (azul)"
+if not EN_COLAB:
+    plt.show()   # cerrar las figuras para abrir la vista 3D
+    o3d.visualization.draw_geometries(
+        [pcd, cam1, cam2],
+        window_name=titulo,
+        width=1280, height=800,
+        front=[0, -0.3, -1], lookat=np.median(X, axis=0), up=[0, -1, 0], zoom=0.6,
+    )
+else:
+    # Colab: misma escena con Plotly (se puede rotar con el mouse)
+    import plotly.graph_objects as go
+    plt.show()
+
+    def lineas(cam, color, nombre):             # LineSet de Open3D -> segmentos de Plotly
+        P, L = np.asarray(cam.points), np.asarray(cam.lines)
+        xs, ys, zs = [], [], []
+        for i, j in L:                          # None corta la línea entre segmentos
+            xs += [P[i, 0], P[j, 0], None]; ys += [P[i, 1], P[j, 1], None]; zs += [P[i, 2], P[j, 2], None]
+        return go.Scatter3d(x=xs, y=ys, z=zs, mode="lines", line=dict(color=color, width=4), name=nombre)
+
+    rgb_txt = [f"rgb({int(255 * r)},{int(255 * g)},{int(255 * b)})" for r, g, b in colores]
+    nube = go.Scatter3d(x=X[:, 0], y=X[:, 1], z=X[:, 2], mode="markers",
+                        marker=dict(size=2, color=rgb_txt), name="puntos 3D")
+    fig = go.Figure([nube, lineas(cam1, "red", "cámara 1"), lineas(cam2, "blue", "cámara 2")])
+    fig.update_layout(scene=dict(aspectmode="data", camera=dict(up=dict(x=0, y=-1, z=0),
+                                                                eye=dict(x=0, y=-0.6, z=-1.6))),
+                      height=600, margin=dict(l=0, r=0, t=30, b=0), title=titulo)
+    fig.show()

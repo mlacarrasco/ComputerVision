@@ -5,12 +5,22 @@ Idea: un cubo en 3D visto por dos cámaras. Si un punto aparece en x1 en la
 imagen 1, en la imagen 2 debe estar sobre la línea epipolar l2 = F x1.
 Es decir:  x2^T F x1 = 0
 
-Requisitos: pip install open3d opencv-python matplotlib numpy
+Requisitos: pip install open3d opencv-python matplotlib numpy plotly
+
+Google Colab:
+    1. Subir este archivo (panel Archivos, a la izquierda) o clonar el repositorio.
+    2. En una celda:   !pip install -q open3d
+                       %run 01_ejemplo_simple_matriz_fundamental.py
+    En Colab no se pueden abrir ventanas de Open3D: la vista 3D (paso 5) se
+    dibuja con Plotly dentro de la celda. En el computador se usa Open3D.
 """
+import sys
 import numpy as np
 import matplotlib.pyplot as plt
 import open3d as o3d
 import cv2
+
+EN_COLAB = "google.colab" in sys.modules
 
 o3d.utility.random.seed(0)
 
@@ -21,7 +31,7 @@ cubo = o3d.geometry.TriangleMesh.create_box(1, 1, 1)
 cubo.translate([-0.5, -0.5, 4])                 # cubo a 4 m frente a la cámara 1
 nube = cubo.sample_points_uniformly(number_of_points=400)
 nube.paint_uniform_color([0.2, 0.4, 0.9])
-X = np.asarray(nube.points)                     # (40, 3) puntos 3D
+X = np.asarray(nube.points)                     # (400, 3) puntos 3D
 
 # ---------------------------------------------------------------
 # 2. Dos cámaras:  x = K [R | t] X
@@ -93,7 +103,8 @@ plt.tight_layout()
 plt.show()
 
 # ---------------------------------------------------------------
-# 5. Ver la escena y las cámaras en 3D con Open3D
+# 5. Ver la escena y las cámaras en 3D
+#    Computador: ventana de Open3D.  Colab: Plotly dentro de la celda.
 # ---------------------------------------------------------------
 def camara(R, t, color):
     T = np.eye(4); T[:3, :3] = R; T[:3, 3] = t
@@ -102,6 +113,25 @@ def camara(R, t, color):
     cam.paint_uniform_color(color)
     return cam
 
-ejes = o3d.geometry.TriangleMesh.create_coordinate_frame(size=0.5)
-o3d.visualization.draw_geometries([nube, ejes, camara(R1, t1, [0, 0, 0]), camara(R2, t2, [1, 0.5, 0])],
-                                  window_name="Cubo y dos cámaras (negra = 1, naranja = 2)")
+cam1, cam2 = camara(R1, t1, [0, 0, 0]), camara(R2, t2, [1, 0.5, 0])
+titulo = "Cubo y dos cámaras (negra = 1, naranja = 2)"
+
+if not EN_COLAB:
+    ejes = o3d.geometry.TriangleMesh.create_coordinate_frame(size=0.5)
+    o3d.visualization.draw_geometries([nube, ejes, cam1, cam2], window_name=titulo)
+else:
+    import plotly.graph_objects as go
+
+    def lineas(cam, color, nombre):             # LineSet de Open3D -> segmentos de Plotly
+        P, L = np.asarray(cam.points), np.asarray(cam.lines)
+        xs, ys, zs = [], [], []
+        for i, j in L:                          # None corta la línea entre segmentos
+            xs += [P[i, 0], P[j, 0], None]; ys += [P[i, 1], P[j, 1], None]; zs += [P[i, 2], P[j, 2], None]
+        return go.Scatter3d(x=xs, y=ys, z=zs, mode="lines", line=dict(color=color, width=4), name=nombre)
+
+    puntos = go.Scatter3d(x=X[:, 0], y=X[:, 1], z=X[:, 2], mode="markers",
+                          marker=dict(size=2, color="royalblue"), name="cubo")
+    fig = go.Figure([puntos, lineas(cam1, "black", "cámara 1"), lineas(cam2, "orange", "cámara 2")])
+    fig.update_layout(scene=dict(aspectmode="data", camera=dict(up=dict(x=0, y=-1, z=0))),
+                      height=550, margin=dict(l=0, r=0, t=30, b=0), title=titulo)
+    fig.show()
