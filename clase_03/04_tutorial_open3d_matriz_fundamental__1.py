@@ -421,21 +421,3 @@ mostrar([original, reconstruida, cam1, cam2, cam2_est],
 # |
 # | Esencial | E = K_2^\top F K_1 | `cv2.recoverPose` |
 #
-
-# ======================================================================
-# Ejercicios propuestos
-# ======================================================================
-#
-# 1. Sin normalizar. Quita la normalización de `ocho_puntos` y compara el
-# error con ruido de 0.5, 1 y 2 px.
-# 2. Rango 2. Omite el paso que fuerza rango 2 y dibuja las líneas
-# epipolares. ¿Siguen cortándose en un punto?
-# 3. Movimiento puro hacia adelante. Pon `C2 = [0, 0, 1]` y `R2 = I`.
-# ¿Dónde quedan los epipolos? ¿Cómo son las líneas?
-# 4. Escena plana. Usa solo los puntos de una cara de la caja. ¿Por qué la
-# estimación de F se vuelve inestable? (pista: homografía).
-# 5. Contaminación. Sube los outliers a 50% y ajusta
-# `ransacReprojThreshold`. ¿Cuándo falla RANSAC?
-# 6. Datos reales. Reemplaza las proyecciones por correspondencias SIFT
-# entre dos fotos (`cv2.SIFT_create`, `BFMatcher`) y reconstruye con `K`
-# aproximada (f \approx ancho de la imagen).
