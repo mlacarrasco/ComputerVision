@@ -19,9 +19,13 @@ pillow_heif.register_heif_opener()                 # permite abrir fotos .HEIC d
 K = 6          # número de grupos
 LADO = 448     # 448 / 14 = 32 parches por lado
 
+from pathlib import Path
+AQUI = Path(__file__).resolve().parent
+
+
 # 1. Imagen
 # img = Image.open("../data/cameraman.png").convert("RGB")
-img = Image.open("fotos/IMG_1442.HEIC").convert("RGB")     # ruta relativa a la carpeta actual
+img = Image.open("../data/"+ "IMG_1442.HEIC").convert("RGB")     # ruta relativa a la carpeta actual
 
 # 2. Modelo DINOv2 (preentrenado, no se entrena nada)
 proc = AutoImageProcessor.from_pretrained("facebook/dinov2-base", do_center_crop=False,

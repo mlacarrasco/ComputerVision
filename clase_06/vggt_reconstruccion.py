@@ -25,8 +25,10 @@ Arquitectura (~1.200 M parámetros):
 La atención global es la generalización del cross-attention de LightGlue
 (clase 4) y DUSt3R: en vez de 2 imágenes, S imágenes conversan a la vez.
 
-Datos: fotos "Fountain" (Kinect) como en fundamental_open3d.py y
-dust3r_reconstruccion.py, con poses reales para comparar.
+Datos (elegir con FUENTE):
+  "sala"     -> todas las fotos de la carpeta clase_05/sala (sin poses reales)
+  "fountain" -> fotos "Fountain" (Kinect) como en fundamental_open3d.py y
+                dust3r_reconstruccion.py, con poses reales para comparar.
 
 Instalación (una vez):
     cd clase_05 && git clone https://github.com/facebookresearch/vggt
@@ -37,14 +39,17 @@ Licencia del modelo VGGT-1B: CC BY-NC 4.0 (uso académico, no comercial).
 Ejecutar:  python clase_05/vggt_reconstruccion.py
 """
 
+import glob
 import os
 import sys
+import tempfile
 import time
 
 import matplotlib.pyplot as plt
 import numpy as np
 import open3d as o3d
 import torch
+from PIL import Image, ImageOps
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(AQUI, "vggt"))
@@ -56,7 +61,10 @@ from vggt.utils.pose_enc import pose_encoding_to_extri_intri  # noqa: E402
 # ----------------------------------------------------------------------------
 # Parámetros (editar aquí)
 # ----------------------------------------------------------------------------
-VISTAS = [12, 14, 16, 18, 20, 22]   # fotos del dataset Fountain (0..32); la 1ª es la referencia
+FUENTE = "sala"              # "sala" (fotos propias) o "fountain" (Open3D, con poses reales)
+CARPETA = os.path.join(AQUI, "sala")   # se usan todas las fotos, en orden alfabético
+VISTAS = [12, 14, 16, 18, 20, 22]   # sólo para "fountain": fotos 0..32; la 1ª es la referencia
+LADO_MAX = 1024              # las fotos de la carpeta se reducen a este lado máximo
 MODELO = "facebook/VGGT-1B"
 PERCENTIL_CONF = 30          # se descarta el 30 % de píxeles con menor confianza
 N_TRACKS = 24                # puntos de la imagen 1 a seguir en todas las vistas
@@ -85,6 +93,21 @@ def angulo_vectores(a, b):
     return np.degrees(np.arccos(np.clip(c, -1, 1)))
 
 
+def preparar_fotos(rutas, lado_max=LADO_MAX):
+    """Endereza según EXIF (fotos de celular), pasa a RGB y reduce el tamaño.
+    El cargador de VGGT no aplica la orientación EXIF: sin esto una foto
+    tomada con el celular girado llega de lado o de cabeza a la red."""
+    tmp = tempfile.mkdtemp(prefix="vggt_")
+    salida = []
+    for r in rutas:
+        img = ImageOps.exif_transpose(Image.open(r)).convert("RGB")
+        img.thumbnail((lado_max, lado_max))
+        nueva = os.path.join(tmp, os.path.splitext(os.path.basename(r))[0] + ".png")
+        img.save(nueva)
+        salida.append(nueva)
+    return salida
+
+
 def a_4x4(extr):
     """[R|t] (3x4) -> 4x4."""
     T = np.eye(4)
@@ -95,11 +118,20 @@ def a_4x4(extr):
 # ----------------------------------------------------------------------------
 # 0. Imágenes
 # ----------------------------------------------------------------------------
-datos = o3d.data.SampleFountainRGBDImages()
-rutas = [datos.color_paths[i] for i in VISTAS]
+if FUENTE == "sala":
+    rutas = sorted(r for r in glob.glob(os.path.join(CARPETA, "*"))
+                   if r.lower().endswith((".jpg", ".jpeg", ".png")))
+    if not rutas:
+        sys.exit(f"No hay imágenes .jpg/.png en {CARPETA}")
+    nombres = [os.path.splitext(os.path.basename(r))[0] for r in rutas]
+    rutas = preparar_fotos(rutas)
+else:
+    datos = o3d.data.SampleFountainRGBDImages()
+    rutas = [datos.color_paths[i] for i in VISTAS]
+    nombres = [str(i) for i in VISTAS]
 imagenes = load_and_preprocess_images(rutas).to(device)     # (S, 3, H, W) en [0, 1]
 S, _, H, W = imagenes.shape
-print(f"{S} vistas {VISTAS}, redimensionadas a {W}x{H}   (dispositivo: {device})")
+print(f"{S} vistas {nombres}, redimensionadas a {W}x{H}   (dispositivo: {device})")
 print(f"Tokens: {S} imágenes x {(H // 14) * (W // 14)} parches de 14x14"
       f" = {S * (H // 14) * (W // 14)} tokens en la atención global")
 
@@ -133,21 +165,28 @@ pts3d = unproject_depth_map_to_point_map(prof, extr, intr)   # (S, H, W, 3)
 mascara = conf > np.percentile(conf, PERCENTIL_CONF)
 
 # ----------------------------------------------------------------------------
-# 2. Comparación con la verdad
+# 2. Cámaras estimadas (y, con "fountain", comparación con la verdad)
 #    VGGT pone el mundo en la cámara 1 -> la pose de la vista k respecto de la 1
 #    es directamente su extrínseca.
 # ----------------------------------------------------------------------------
-T_real = leer_poses(datos.keyframe_poses_log_path)
-fx_real = 525.0 * W / 640
-print(f"\nFocal real (fx): {fx_real:.0f} px   (VGGT no la recibe: la estima)")
-print(" vista   focal est.   rot. real   rot. est.   error rot.   error dir. t")
-for k in range(S):
-    rel_real = np.linalg.inv(T_real[VISTAS[0]]) @ T_real[VISTAS[k]]   # cám. k -> cám. 1
-    rel_est = np.linalg.inv(a_4x4(extr[k]))                            # cám. k -> mundo = cám. 1
-    err_r = angulo(rel_est[:3, :3].T @ rel_real[:3, :3])
-    err_t = angulo_vectores(rel_est[:3, 3], rel_real[:3, 3]) if k else 0.0
-    print(f"  {VISTAS[k]:>3}    {intr[k, 0, 0]:7.0f} px   {angulo(rel_real[:3, :3]):7.1f}°"
-          f"    {angulo(rel_est[:3, :3]):7.1f}°    {err_r:7.1f}°     {err_t:7.1f}°")
+if FUENTE == "fountain":
+    T_real = leer_poses(datos.keyframe_poses_log_path)
+    fx_real = 525.0 * W / 640
+    print(f"\nFocal real (fx): {fx_real:.0f} px   (VGGT no la recibe: la estima)")
+    print(" vista   focal est.   rot. real   rot. est.   error rot.   error dir. t")
+    for k in range(S):
+        rel_real = np.linalg.inv(T_real[VISTAS[0]]) @ T_real[VISTAS[k]]   # cám. k -> cám. 1
+        rel_est = np.linalg.inv(a_4x4(extr[k]))                            # cám. k -> mundo = cám. 1
+        err_r = angulo(rel_est[:3, :3].T @ rel_real[:3, :3])
+        err_t = angulo_vectores(rel_est[:3, 3], rel_real[:3, 3]) if k else 0.0
+        print(f"  {nombres[k]:>3}    {intr[k, 0, 0]:7.0f} px   {angulo(rel_real[:3, :3]):7.1f}°"
+              f"    {angulo(rel_est[:3, :3]):7.1f}°    {err_r:7.1f}°     {err_t:7.1f}°")
+else:
+    print("\n(sin poses reales: sólo lo que estima VGGT)")
+    print(" vista   focal est.   rot. respecto de la vista 1")
+    for k in range(S):
+        rel_est = np.linalg.inv(a_4x4(extr[k]))
+        print(f"  {nombres[k]:>3}    {intr[k, 0, 0]:7.0f} px   {angulo(rel_est[:3, :3]):7.1f}°")
 
 # ----------------------------------------------------------------------------
 # 3. Figura: imágenes, profundidad y confianza de cada vista
@@ -156,7 +195,7 @@ rgb = imagenes.permute(0, 2, 3, 1).cpu().numpy()
 fig, ax = plt.subplots(3, S, figsize=(2.2 * S, 5.6), squeeze=False)
 for k in range(S):
     ax[0, k].imshow(rgb[k])
-    ax[0, k].set_title(f"foto {VISTAS[k]}", fontsize=9)
+    ax[0, k].set_title(f"foto {nombres[k]}", fontsize=9)
     ax[1, k].imshow(np.where(mascara[k], prof[k, ..., 0], np.nan), cmap="turbo")
     ax[2, k].imshow(conf[k], cmap="viridis")
 ax[0, 0].set_ylabel("imagen"); ax[1, 0].set_ylabel("profundidad"); ax[2, 0].set_ylabel("confianza")
@@ -178,7 +217,7 @@ for k, a in enumerate(ax.ravel()):
     vis = visible[k] > 0.5
     a.scatter(tracks[k, vis, 0], tracks[k, vis, 1], c=colores[vis], s=25,
               edgecolors="white", linewidths=0.8)
-    a.set_title(f"foto {VISTAS[k]}: {vis.sum()}/{len(vis)} visibles", fontsize=9)
+    a.set_title(f"foto {nombres[k]}: {vis.sum()}/{len(vis)} visibles", fontsize=9)
 fig.suptitle("Tracking: puntos de la primera imagen encontrados en todas las demás")
 plt.tight_layout()
 
